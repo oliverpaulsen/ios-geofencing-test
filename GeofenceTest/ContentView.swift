@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var manager = GeofenceManager()
+    @ObservedObject private var manager = GeofenceManager.shared
 
     @State private var latitude: String = "48.2082"
     @State private var longitude: String = "16.3738"

@@ -3,15 +3,28 @@ import CoreLocation
 import UserNotifications
 
 class GeofenceManager: NSObject, ObservableObject, CLLocationManagerDelegate {
+    static let shared = GeofenceManager()
+
     private let locationManager = CLLocationManager()
     private let regionIdentifier = "GeofenceTestRegion"
+
+    private let latKey = "geofence_lat"
+    private let lngKey = "geofence_lng"
+    private let radiusKey = "geofence_radius"
 
     @Published var logContents: String = ""
     @Published var isMonitoring: Bool = false
     @Published var authorizationStatus: String = "Unknown"
 
-    private var monitoredLat: Double = 0
-    private var monitoredLng: Double = 0
+    private var monitoredLat: Double {
+        get { UserDefaults.standard.double(forKey: latKey) }
+        set { UserDefaults.standard.set(newValue, forKey: latKey) }
+    }
+
+    private var monitoredLng: Double {
+        get { UserDefaults.standard.double(forKey: lngKey) }
+        set { UserDefaults.standard.set(newValue, forKey: lngKey) }
+    }
 
     private var logFileURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -23,6 +36,7 @@ class GeofenceManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         locationManager.delegate = self
         locationManager.allowsBackgroundLocationUpdates = true
         locationManager.pausesLocationUpdatesAutomatically = false
+        syncMonitoringState()
         reloadLog()
         updateAuthStatus()
     }
@@ -84,6 +98,10 @@ class GeofenceManager: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: - Helpers
 
+    private func syncMonitoringState() {
+        isMonitoring = locationManager.monitoredRegions.contains { $0.identifier == regionIdentifier }
+    }
+
     private func updateAuthStatus() {
         switch locationManager.authorizationStatus {
         case .notDetermined: authorizationStatus = "Not Determined"
@@ -111,7 +129,9 @@ class GeofenceManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             try? line.write(to: logFileURL, atomically: true, encoding: .utf8)
         }
 
-        reloadLog()
+        DispatchQueue.main.async {
+            self.reloadLog()
+        }
     }
 
     func reloadLog() {
